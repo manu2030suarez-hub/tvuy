@@ -104,7 +104,7 @@ async function loadGlobalPlaylist(){
  $("#screenLink").href=PLAYLIST_URL;$("#officialLink").href=PLAYLIST_URL;
  $("#count").textContent="Error de conexión";$("#loadMore").hidden=true;
 }
-$("#search").addEventListener("input",()=>{visibleLimit=120;render()});$("#categories button").forEach(b=>b.addEventListener("click",()=>{activeCat="Todos";$("#countryFilter").value="Todos";visibleLimit=120;$("#categories button").forEach(x=>x.classList.toggle("active",x===b));render()}));$("#countryFilter").addEventListener("change",e=>{activeCat=e.target.value;$("#categories button").forEach(x=>x.classList.toggle("active",false));visibleLimit=120;render()});$("#loadMore").addEventListener("click",()=>{visibleLimit+=120;render()});loadGlobalPlaylist();
+$("#search").addEventListener("input",()=>{visibleLimit=120;render()});document.querySelectorAll("#categories button").forEach(b=>b.addEventListener("click",()=>{activeCat="Todos";$("#countryFilter").value="Todos";visibleLimit=120;document.querySelectorAll("#categories button").forEach(x=>x.classList.toggle("active",x===b));render()}));$("#countryFilter").addEventListener("change",e=>{activeCat=e.target.value;$("#categories button").forEach(x=>x.classList.toggle("active",false));visibleLimit=120;render()});$("#loadMore").addEventListener("click",()=>{visibleLimit+=120;render()});loadGlobalPlaylist();
 </script>
 </body>
 </html>
