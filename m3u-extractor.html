@@ -26,20 +26,20 @@ $('clear').onclick=()=>{ $('source').value='';$('filename').textContent='Ningún
 function parseM3U(txt){const lines=txt.replace(/^\uFEFF/,'').split(/\r?\n/);let out=[],meta='',name='';for(const raw of lines){const line=raw.trim();if(!line)continue;if(line.startsWith('#EXTINF')){meta=line;const comma=line.indexOf(',');name=comma>=0?line.slice(comma+1).trim():'Canal sin nombre';continue}if(line.startsWith('#'))continue;if(/^https?:\/\//i.test(line)){let host='';try{host=new URL(line).hostname.toLowerCase()}catch{}out.push({meta,name:name||'Canal sin nombre',url:line,host});meta='';name=''}}return out}
 function classify(e){const pats=$('patterns').value.toLowerCase().split(',').map(x=>x.trim()).filter(Boolean);const hay=(e.url+' '+e.host).toLowerCase();if(pats.some(p=>hay.includes(p)))return 'dependent';if(!e.host)return 'unknown';return 'independent'}
 $('analyze').onclick=()=>{const txt=$('source').value;if(!txt.trim()){alert('Cargá un archivo o pegá el contenido M3U.');return}entries=parseM3U(txt).map(e=>({...e,status:classify(e)}));const c={independent:0,dependent:0,unknown:0};entries.forEach(e=>c[e.status]++);$('stats').innerHTML=[['Total',entries.length,''],['Sin patrón de dependencia',c.independent,'green'],['Dependientes',c.dependent,'red'],['No verificadas',c.unknown,'yellow']].map(x=>'<div class="stat"><div class="muted small">'+x[0]+'</div><div class="num '+x[2]+'">'+x[1].toLocaleString('es-UY')+'</div></div>').join('');$('rows').innerHTML=entries.slice(0,2500).map(e=>'<tr><td>'+esc(e.name)+'</td><td><span class="tag">'+({independent:'Sin dependencia detectada',dependent:'Depende del servidor',unknown:'No verificada'}[e.status])+'</span></td><td>'+esc(e.host||'—')+'</td><td class="url">'+esc(e.url)+'</td><td><button class="secondary" onclick="probeEntry('+entries.indexOf(e)+')">Investigar</button> <span class="small muted" id="probe-'+entries.indexOf(e)+'"></span></td></tr>').join('');$('results').classList.remove('hidden')};
+const INSPECTOR_API='https://tvuy-inspector.manu2030suarez.workers.dev/';
 async function probeEntry(i){
- const e=entries[i],out=$('probe-'+i);if(!e)return;out.textContent='Consultando…';
+ const e=entries[i],out=$('probe-'+i);if(!e)return;out.textContent='Consultando desde Cloudflare…';
  try{
-  const r=await fetch(e.url,{method:'GET',redirect:'follow',headers:{'Range':'bytes=0-65535'}});
-  const final=r.url||e.url,ct=r.headers.get('content-type')||'(sin Content-Type)',body=(await r.text()).slice(0,65536);
-  const found=[...body.matchAll(/https?:\/\/[^\s"'<>]+/g)].map(x=>x[0].replace(/[),;]+$/,''));
-  const unique=[...new Set(found)].filter(u=>{try{return new URL(u).hostname!==e.host}catch{return false}});
-  if(final!==e.url){out.innerHTML='Redirección visible: <a target="_blank" rel="noopener" href="'+esc(final)+'">abrir destino</a>'}
-  else out.textContent='Sin redirección visible';
-  out.textContent+=' · HTTP '+r.status+' · '+ct;
-  if(unique.length){out.innerHTML+=' · Posibles URLs encontradas: '+unique.slice(0,5).map(u=>'<a target="_blank" rel="noopener" href="'+esc(u)+'">'+esc(new URL(u).host)+'</a>').join(', ');e.discovered=unique}
-  else if(/mpegurl|m3u/i.test(ct)||body.trimStart().startsWith('#EXTM3U'))out.textContent+=' · Manifiesto detectado, sin URL externa distinta';
-  else out.textContent+=' · No se encontró una URL de origen explícita';
- }catch(err){out.textContent='El navegador bloqueó la lectura (CORS/red) o el servidor no respondió. Para inspeccionar esta respuesta se necesita un comprobador del lado del servidor autorizado.'}
+  const r=await fetch(INSPECTOR_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:e.url})});
+  let data;try{data=await r.json()}catch{throw new Error('Respuesta inválida del comprobador ('+r.status+')')}
+  if(!r.ok||data.error)throw new Error(data.error||('HTTP '+r.status));
+  const bits=['HTTP '+data.status,data.contentType||'(sin Content-Type)'];
+  if(data.location){bits.push('Redirección: '+data.location);e.discovered=[data.location]}
+  if(data.externalUrlsInBody&&data.externalUrlsInBody.length){bits.push('URLs publicadas: '+data.externalUrlsInBody.slice(0,5).join(' · '));e.discovered=data.externalUrlsInBody}
+  if(data.bodyLooksLikeM3U)bits.push('Manifiesto M3U detectado');
+  if(!data.location&&!(data.externalUrlsInBody||[]).length)bits.push('No publicó una URL de origen explícita');
+  out.textContent=bits.join(' | ');
+ }catch(err){out.textContent='Error del comprobador: '+(err&&err.message?err.message:String(err))}
 }
 $('probeBatch').onclick=async()=>{const ids=entries.map((e,i)=>e.status==='dependent'?i:-1).filter(i=>i>=0).slice(0,20);for(const i of ids)await probeEntry(i)};
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
