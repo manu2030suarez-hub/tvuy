@@ -1,0 +1,13 @@
+#EXTM3U
+# TVUY - Canales probados por el usuario
+# Reproducción confirmada por prueba del usuario; autorización de retransmisión pendiente de confirmar con cada titular.
+#EXTINF:-1 tvg-id="TVUniversalUruguay.uy@SD" group-title="Uruguay",TV Universal Uruguay
+https://stream.universal.org.uy/hls/0/stream.m3u8
+#EXTINF:-1 tvg-id="LaElegidaTelevision.uy@SD" group-title="Uruguay",La Elegida TV
+https://stmv.gmpro.top/laelegidatv/laelegidatv/playlist.m3u8
+#EXTINF:-1 tvg-id="DesdeElSurTV.uy@SD" group-title="Uruguay",Desde El Sur TV
+https://stmv.gmpro.top/surtv/surtv/playlist.m3u8
+#EXTINF:-1 tvg-id="CanalMas.uy@SD" group-title="Uruguay",Canal Más
+https://canalmasuruguay.com/hls/720p/index.m3u8
+#EXTINF:-1 tvg-id="CanalALMA.uy@SD" group-title="Uruguay",Canal ALMA
+https://stmv1.voxtvhd.com.br/canalalmatv/canalalmatv/playlist.m3u8
