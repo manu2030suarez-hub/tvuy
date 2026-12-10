@@ -38,7 +38,8 @@
 <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
 <script>
 let channels=[];
-const PLAYLIST_URL="https://nexonic-technologies.github.io/nexonic-iptv/playlists/verified.m3u";
+const PLAYLIST_URL="https://raw.githubusercontent.com/nexonic-technologies/nexonic-iptv/main/playlists/all.m3u";
+const PLAYLIST_FALLBACKS=["https://nexonic-technologies.github.io/nexonic-iptv/playlists/all.m3u","https://iptv-org.github.io/iptv/index.m3u"];
 let selected=0,activeCat="Todos",visibleLimit=120;
 const $=s=>document.querySelector(s);
 const tvCiudadSources=[
@@ -82,19 +83,26 @@ function render(){
  document.querySelectorAll("[data-index]").forEach(b=>b.addEventListener("click",()=>selectChannel(Number(b.dataset.index))));
 }
 async function loadGlobalPlaylist(){
- $("#screenTitle").textContent="Cargando lista global…";$("#screenText").textContent="Conectando con la lista internacional verificada.";
- try{
-  const response=await fetch(PLAYLIST_URL,{cache:"no-store"});if(!response.ok)throw new Error("HTTP "+response.status);
-  const raw=await response.text();channels=parseM3U(raw);
-  if(!channels.length)throw new Error("La lista no contiene canales legibles");
-  channels.sort((a,b)=>a.countryName.localeCompare(b.countryName)||a.name.localeCompare(b.name));
-  fillCountries();render();selectChannel(0);
- }catch(error){
-  $("#screenTitle").textContent="No se pudo cargar la lista global";
-  $("#screenText").textContent="La fuente externa no respondió o bloqueó la conexión. Podés abrir la lista directamente desde el enlace de la fuente.";
-  $("#screenLink").href=PLAYLIST_URL;$("#officialLink").href=PLAYLIST_URL;
-  $("#count").textContent="No disponible";
+ $("#screenTitle").textContent="Cargando lista global…";$("#screenText").textContent="Conectando con una lista internacional de canales.";
+ const sources=[PLAYLIST_URL,...PLAYLIST_FALLBACKS];let lastError=null;
+ for(const source of sources){
+  try{
+   const response=await fetch(source,{cache:"no-store"});
+   if(!response.ok)throw new Error("HTTP "+response.status);
+   const raw=await response.text();const parsed=parseM3U(raw);
+   if(!parsed.length)throw new Error("La lista no contiene canales legibles");
+   channels=parsed;
+   channels.sort((a,b)=>a.countryName.localeCompare(b.countryName)||a.name.localeCompare(b.name));
+   fillCountries();render();selectChannel(0);
+   $("#screenText").textContent="Lista global cargada: "+channels.length.toLocaleString("es")+" canales. La disponibilidad puede variar según el país y la señal.";
+   return;
+  }catch(error){lastError=error;}
  }
+ $("#channelList").innerHTML='<div class="empty">No se pudo conectar con las listas. Recargá la página para intentar nuevamente.</div>';
+ $("#screenTitle").textContent="No se pudo cargar la lista global";
+ $("#screenText").textContent="Fallaron las fuentes disponibles ("+(lastError?.message||"error de conexión")+"). Podés abrir la lista global directamente.";
+ $("#screenLink").href=PLAYLIST_URL;$("#officialLink").href=PLAYLIST_URL;
+ $("#count").textContent="Error de conexión";$("#loadMore").hidden=true;
 }
 $("#search").addEventListener("input",()=>{visibleLimit=120;render()});$("#categories button").forEach(b=>b.addEventListener("click",()=>{activeCat="Todos";$("#countryFilter").value="Todos";visibleLimit=120;$("#categories button").forEach(x=>x.classList.toggle("active",x===b));render()}));$("#countryFilter").addEventListener("change",e=>{activeCat=e.target.value;$("#categories button").forEach(x=>x.classList.toggle("active",false));visibleLimit=120;render()});$("#loadMore").addEventListener("click",()=>{visibleLimit+=120;render()});loadGlobalPlaylist();
 </script>
