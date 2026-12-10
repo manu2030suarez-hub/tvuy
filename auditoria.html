@@ -40,7 +40,8 @@ video{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px}.now{margi
  </div>
  <div class="controls">
   <button id="load">Cargar lista verificada</button>
-  <button id="batch" class="green" disabled>Probar lote de 20</button>
+  <select id="batchSize" aria-label="Canales por lote"><option value="100" selected>100 por tanda</option><option value="200">200 por tanda</option><option value="500">500 por tanda</option></select>
+  <button id="batch" class="green" disabled>Probar 100 canales</button>
   <button id="stop" class="red" disabled>Detener lote</button>
   <button id="export" class="secondary" disabled>Exportar los que funcionan</button>
  </div>
@@ -113,13 +114,28 @@ video{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px}.now{margi
  }
  function nextPending(from=current){for(let i=from+1;i<channels.length;i++)if(!results[channels[i].url])return i;for(let i=0;i<=from&&i<channels.length;i++)if(!results[channels[i].url])return i;return -1}
  async function runBatch(){
-  if(batchRunning)return;batchRunning=true;batchStop=false;$('batch').disabled=true;$('stop').disabled=false;let count=0;
-  try{while(!batchStop&&count<20){const i=nextPending(current);if(i<0){$('message').textContent='No quedan canales pendientes.';break}select(i);$('message').textContent='Probando '+(count+1)+' de 20: '+channels[i].name;await testCurrent();count++;$('bar').style.width=(count/20*100)+'%';}}
-  finally{batchRunning=false;$('batch').disabled=false;$('stop').disabled=true;$('message').textContent=batchStop?'Lote detenido. Los resultados parciales quedaron guardados.':'Lote finalizado. Revisá los resultados antes de exportar.'}
+  if(batchRunning)return;
+  const limit=Number($('batchSize').value)||100;
+  batchRunning=true;batchStop=false;$('batch').disabled=true;$('batchSize').disabled=true;$('stop').disabled=false;let count=0;
+  $('bar').style.width='0%';
+  try{
+   while(!batchStop&&count<limit){
+    const i=nextPending(current);
+    if(i<0)break;
+    select(i);
+    $('message').textContent='Probando '+(count+1)+' de '+limit+': '+channels[i].name;
+    await testCurrent();
+    count++;
+    $('bar').style.width=(count/limit*100)+'%';
+   }
+  } finally {
+   batchRunning=false;$('batch').disabled=false;$('batchSize').disabled=false;$('stop').disabled=true;
+   $('message').textContent=batchStop?'Tanda detenida. '+count+' canales procesados; los resultados quedaron guardados.':count===limit?'Tanda completada: '+count+' canales procesados. Podés iniciar otra tanda cuando quieras.':'Proceso finalizado. No quedan canales pendientes.';
+  }
  }
  async function load(){
   $('load').disabled=true;$('message').textContent='Descargando lista de origen…';
-  try{const r=await fetch(SOURCE,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const data=await r.text();channels=parseM3U(data);if(!channels.length)throw new Error('No se encontraron canales en el archivo');$('batch').disabled=false;$('message').textContent='Lista cargada. Elegí un canal o comenzá un lote de 20.';render();const uy=channels.findIndex(x=>x.country==='UY');if(uy>=0)select(uy)}
+  try{const r=await fetch(SOURCE,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const data=await r.text();channels=parseM3U(data);if(!channels.length)throw new Error('No se encontraron canales en el archivo');$('batch').disabled=false;$('message').textContent='Lista cargada. Elegí un canal o comenzá una tanda automática.';render();const uy=channels.findIndex(x=>x.country==='UY');if(uy>=0)select(uy)}
   catch(e){$('message').textContent='No se pudo cargar la lista: '+e.message+'. Podés recargar la página e intentarlo otra vez.'}
   finally{$('load').disabled=false}
  }
@@ -128,7 +144,7 @@ video{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px}.now{margi
   const lines=['#EXTM3U'];for(const c of ok){lines.push('#EXTINF:-1 tvg-country="'+c.country+'" group-title="'+c.group.replace(/"/g,'')+'",'+c.name);lines.push(c.url)}
   const blob=new Blob([lines.join('\n')+'\n'],{type:'audio/x-mpegurl'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tvuy-canales-verificados.m3u';a.click();URL.revokeObjectURL(a.href);
  }
- $('load').addEventListener('click',load);$('test').addEventListener('click',()=>testCurrent());$('markOk').addEventListener('click',()=>{setResult('ok','Marcado manualmente');$('message').textContent='Marcado como funciona (manual).'});$('markBad').addEventListener('click',()=>{setResult('bad','Marcado manualmente');$('message').textContent='Marcado como fallido (manual).'});$('next').addEventListener('click',()=>{const i=nextPending();if(i>=0)select(i);else $('message').textContent='No quedan canales pendientes.'});$('batch').addEventListener('click',runBatch);$('stop').addEventListener('click',()=>{batchStop=true;$('stop').disabled=true});$('export').addEventListener('click',exportOk);
+ $('load').addEventListener('click',load);$('test').addEventListener('click',()=>testCurrent());$('markOk').addEventListener('click',()=>{setResult('ok','Marcado manualmente');$('message').textContent='Marcado como funciona (manual).'});$('markBad').addEventListener('click',()=>{setResult('bad','Marcado manualmente');$('message').textContent='Marcado como fallido (manual).'});$('next').addEventListener('click',()=>{const i=nextPending();if(i>=0)select(i);else $('message').textContent='No quedan canales pendientes.'});$('batch').addEventListener('click',runBatch);$('batchSize').addEventListener('change',()=>{$('batch').textContent='Probar '+$('batchSize').value+' canales'});$('stop').addEventListener('click',()=>{batchStop=true;$('stop').disabled=true});$('export').addEventListener('click',exportOk);
  ['search','country','statusFilter'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',render));
  load();
 })();
