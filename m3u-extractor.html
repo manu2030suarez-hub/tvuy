@@ -16,7 +16,7 @@
 <section class="panel hidden" id="results"><h2>2. Resultado del análisis</h2><div class="stats" id="stats"></div>
 <div class="note small" style="margin:14px 0">“Independiente” significa que la URL no coincide con los dominios o patrones marcados como dependientes. No garantiza que el canal esté activo ni que su origen sea el emisor oficial.</div>
 <div class="actions"><button id="exportIndependent">Exportar fuentes independientes</button><button class="secondary" id="exportUnknown">Exportar fuentes no verificadas</button><button class="secondary" id="exportReport">Descargar informe CSV</button></div>
-<h2 style="margin-top:22px">Canales detectados</h2><div class="tablewrap"><table><thead><tr><th>Canal</th><th>Estado</th><th>Servidor</th><th>URL</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<div class="actions"><button class="secondary" id="probeBatch">Investigar primeros 20</button></div><p class="muted small">La prueba revisa redirecciones visibles y busca URLs de reproducción dentro de respuestas tipo M3U/M3U8. No intenta saltar autenticación ni acceder a paneles privados.</p><h2 style="margin-top:22px">Canales detectados</h2><div class="tablewrap"><table><thead><tr><th>Canal</th><th>Estado</th><th>Servidor</th><th>URL</th><th>Investigación</th></tr></thead><tbody id="rows"></tbody></table></div></section>
 <section class="panel"><h2>3. Reglas de detección</h2><p class="muted small">El extractor marca como dependientes las direcciones que contienen xplaychile.com o el identificador lunoxtvcarlos. Podés agregar otros dominios o identificadores separados por coma.</p><input id="patterns" value="xplaychile.com,lunoxtvcarlos" style="width:100%;padding:12px;border-radius:10px;border:1px solid #354665;background:#091224;color:white"><p class="muted small">No elimina credenciales ni inventa rutas alternativas. Si una URL actúa como proxy y oculta el origen, hace falta información del proveedor o una fuente alternativa legítima para sustituirla.</p></section>
 </main>
 <script>
@@ -26,6 +26,22 @@ $('clear').onclick=()=>{ $('source').value='';$('filename').textContent='Ningún
 function parseM3U(txt){const lines=txt.replace(/^\uFEFF/,'').split(/\r?\n/);let out=[],meta='',name='';for(const raw of lines){const line=raw.trim();if(!line)continue;if(line.startsWith('#EXTINF')){meta=line;const comma=line.indexOf(',');name=comma>=0?line.slice(comma+1).trim():'Canal sin nombre';continue}if(line.startsWith('#'))continue;if(/^https?:\/\//i.test(line)){let host='';try{host=new URL(line).hostname.toLowerCase()}catch{}out.push({meta,name:name||'Canal sin nombre',url:line,host});meta='';name=''}}return out}
 function classify(e){const pats=$('patterns').value.toLowerCase().split(',').map(x=>x.trim()).filter(Boolean);const hay=(e.url+' '+e.host).toLowerCase();if(pats.some(p=>hay.includes(p)))return 'dependent';if(!e.host)return 'unknown';return 'independent'}
 $('analyze').onclick=()=>{const txt=$('source').value;if(!txt.trim()){alert('Cargá un archivo o pegá el contenido M3U.');return}entries=parseM3U(txt).map(e=>({...e,status:classify(e)}));const c={independent:0,dependent:0,unknown:0};entries.forEach(e=>c[e.status]++);$('stats').innerHTML=[['Total',entries.length,''],['Sin patrón de dependencia',c.independent,'green'],['Dependientes',c.dependent,'red'],['No verificadas',c.unknown,'yellow']].map(x=>'<div class="stat"><div class="muted small">'+x[0]+'</div><div class="num '+x[2]+'">'+x[1].toLocaleString('es-UY')+'</div></div>').join('');$('rows').innerHTML=entries.slice(0,2500).map(e=>'<tr><td>'+esc(e.name)+'</td><td><span class="tag">'+({independent:'Sin dependencia detectada',dependent:'Depende del servidor',unknown:'No verificada'}[e.status])+'</span></td><td>'+esc(e.host||'—')+'</td><td class="url">'+esc(e.url)+'</td></tr>').join('');$('results').classList.remove('hidden')};
+async function probeEntry(i){
+ const e=entries[i],out=$('probe-'+i);if(!e)return;out.textContent='Consultando…';
+ try{
+  const r=await fetch(e.url,{method:'GET',redirect:'follow',headers:{'Range':'bytes=0-65535'}});
+  const final=r.url||e.url,ct=r.headers.get('content-type')||'(sin Content-Type)',body=(await r.text()).slice(0,65536);
+  const found=[...body.matchAll(/https?:\\/\\/[^\\s"'<>]+/g)].map(x=>x[0].replace(/[),;]+$/,''));
+  const unique=[...new Set(found)].filter(u=>{try{return new URL(u).hostname!==e.host}catch{return false}});
+  if(final!==e.url){out.innerHTML='Redirección visible: <a target="_blank" rel="noopener" href="'+esc(final)+'">abrir destino</a>'}
+  else out.textContent='Sin redirección visible';
+  out.textContent+=' · HTTP '+r.status+' · '+ct;
+  if(unique.length){out.innerHTML+=' · Posibles URLs encontradas: '+unique.slice(0,5).map(u=>'<a target="_blank" rel="noopener" href="'+esc(u)+'">'+esc(new URL(u).host)+'</a>').join(', ');e.discovered=unique}
+  else if(/mpegurl|m3u/i.test(ct)||body.trimStart().startsWith('#EXTM3U'))out.textContent+=' · Manifiesto detectado, sin URL externa distinta';
+  else out.textContent+=' · No se encontró una URL de origen explícita';
+ }catch(err){out.textContent='El navegador bloqueó la lectura (CORS/red) o el servidor no respondió. Para inspeccionar esta respuesta se necesita un comprobador del lado del servidor autorizado.'}
+}
+$('probeBatch').onclick=async()=>{const ids=entries.map((e,i)=>e.status==='dependent'?i:-1).filter(i=>i>=0).slice(0,20);for(const i of ids)await probeEntry(i)};
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function makeM3U(list){return '#EXTM3U\n'+list.map(e=>(e.meta||'#EXTINF:-1,'+e.name)+'\n'+e.url).join('\n')+'\n'}
 function download(name,data,type){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
