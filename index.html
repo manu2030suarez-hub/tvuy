@@ -79,7 +79,7 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #00c
 <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
 <script>
 let channels=[],selected=-1,activeFilter="all",visibleLimit=120,hudTimer=null,failedCandidates=new Set();
-const PLAYLIST_URL="https://raw.githubusercontent.com/nexonic-technologies/nexonic-iptv/main/playlists/all.m3u";
+const PLAYLIST_URL="./tv_channels_lunoxtvcarlos_plus2.m3u";
 const PLAYLIST_FALLBACKS=["https://nexonic-technologies.github.io/nexonic-iptv/playlists/all.m3u","https://iptv-org.github.io/iptv/index.m3u"];
 const $=s=>document.querySelector(s);
 const favorites=new Set(JSON.parse(localStorage.getItem("tvuy-favorites")||"[]"));
