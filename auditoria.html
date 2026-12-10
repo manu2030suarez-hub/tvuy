@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090d18">
+<title>TVUY · Auditoría de señales</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230d9488'/%3E%3Cpath d='M20 25h60v12H56v38H44V37H20z' fill='white'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:dark;--bg:#090d18;--panel:#111827;--line:#263247;--muted:#94a3b8;--text:#e5edf8;--green:#22c55e;--red:#f87171;--blue:#38bdf8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:22px max(18px,calc((100vw - 1400px)/2));border-bottom:1px solid var(--line);background:#0d1422}
+h1{font-size:22px;margin:0 0 5px}p{margin:5px 0;color:var(--muted)}main{max-width:1400px;margin:auto;padding:18px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(320px,.7fr);gap:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px;min-width:0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}.stat{background:#0b1220;border:1px solid var(--line);border-radius:10px;padding:10px}.stat b{display:block;font-size:22px}.stat span{font-size:11px;color:var(--muted)}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.controls input,.controls select{background:#0b1220;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0}.controls input{flex:1}
+button{background:#0e7490;color:white;border:0;border-radius:8px;padding:10px 13px;font-weight:650;cursor:pointer}button.secondary{background:#263449}button.green{background:#15803d}button.red{background:#991b1b}button:disabled{opacity:.4;cursor:not-allowed}
+#list{height:58vh;min-height:340px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.channel{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #202c3d;cursor:pointer}.channel:hover,.channel.active{background:#1b2b40}.channel .meta{min-width:0;flex:1}.channel strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.channel small{color:var(--muted)}.pill{font-size:10px;border-radius:99px;padding:3px 7px;background:#334155;color:#cbd5e1}.pill.ok{background:#14532d;color:#bbf7d0}.pill.bad{background:#7f1d1d;color:#fecaca}
+video{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px}.now{margin:12px 0}.now h2{font-size:17px;margin:0}.status{padding:10px;background:#0b1220;border:1px solid var(--line);border-radius:9px;color:var(--muted);min-height:42px}
+.progress{height:7px;background:#263449;border-radius:9px;overflow:hidden;margin:10px 0}.progress>i{display:block;height:100%;width:0;background:#22c55e;transition:width .2s}
+.note{font-size:12px;color:var(--muted);margin-top:12px}.warn{color:#fbbf24}.hidden{display:none!important}
+@media(max-width:850px){main{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}#list{height:42vh}.panel.player{order:-1}}
+</style>
+</head>
+<body>
+<header><h1>TVUY · Auditoría de señales</h1><p>Banco de pruebas separado: no modifica la lista que usa TVUY.</p></header>
+<main>
+<section class="panel">
+ <div class="stats">
+  <div class="stat"><b id="total">—</b><span>Canales cargados</span></div>
+  <div class="stat"><b id="tested">0</b><span>Probados</span></div>
+  <div class="stat"><b id="working">0</b><span>Funcionan</span></div>
+  <div class="stat"><b id="failed">0</b><span>Fallaron</span></div>
+ </div>
+ <div class="controls">
+  <input id="search" placeholder="Buscar canal o país…">
+  <select id="country"><option value="">Todos los países</option><option value="UY">Uruguay</option><option value="AR">Argentina</option><option value="BR">Brasil</option></select>
+  <select id="statusFilter"><option value="">Todos los estados</option><option value="ok">Funcionan</option><option value="bad">Fallaron</option><option value="pending">Pendientes</option></select>
+ </div>
+ <div class="controls">
+  <button id="load">Cargar lista verificada</button>
+  <button id="batch" class="green" disabled>Probar lote de 20</button>
+  <button id="stop" class="red" disabled>Detener lote</button>
+  <button id="export" class="secondary" disabled>Exportar los que funcionan</button>
+ </div>
+ <div id="list"><div class="channel">Cargando herramienta…</div></div>
+ <p class="note">La lista de origen se actualiza en el repositorio externo. El resultado de nuestras pruebas queda guardado en este navegador.</p>
+</section>
+<section class="panel player">
+ <video id="video" controls playsinline muted></video>
+ <div class="now"><h2 id="channelName">Elegí un canal para probar</h2><p id="channelInfo">La prueba confirma reproducción durante al menos 5 segundos.</p></div>
+ <div class="status" id="message">Primero cargá la lista. Después podés probar canales individuales o lotes.</div>
+ <div class="progress"><i id="bar"></i></div>
+ <div class="controls">
+  <button id="test" disabled>Probar este canal</button>
+  <button id="markOk" class="green" disabled>Marcar funciona</button>
+  <button id="markBad" class="red" disabled>Marcar no funciona</button>
+  <button id="next" class="secondary" disabled>Siguiente pendiente</button>
+ </div>
+ <p class="note warn">Una señal puede fallar en el navegador por CORS, bloqueo geográfico o formato incompatible, aunque abra en otra aplicación. No se marcará como verificada solo porque el enlace responda.</p>
+ <p class="note">Origen: <a href="https://github.com/nexonic-technologies/nexonic-iptv" target="_blank" rel="noopener">Nexonic IPTV</a> · archivo verified.m3u.</p>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js"></script>
+<script>
+(() => {
+ const SOURCE='https://raw.githubusercontent.com/nexonic-technologies/nexonic-iptv/main/playlists/verified.m3u';
+ const STORE='tvuy-audit-v1';
+ const $=id=>document.getElementById(id);
+ let channels=[],current=-1,hls=null,batchRunning=false,batchStop=false,attempt=0;
+ let results={};
+ try{results=JSON.parse(localStorage.getItem(STORE)||'{}')}catch{}
+ const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function parseM3U(src){
+  const lines=src.replace(/^\uFEFF/,'').split(/\r?\n/);const out=[];
+  for(let i=0;i<lines.length;i++){if(!lines[i].startsWith('#EXTINF:'))continue;
+   const info=lines[i],url=(lines[i+1]||'').trim();if(!/^https?:\/\//i.test(url))continue;
+   const attr=(k)=>((info.match(new RegExp(k+'="([^"]*)"','i'))||[])[1]||'');
+   out.push({name:info.split(',').slice(1).join(',').trim()||attr('tvg-name')||'Canal sin nombre',country:attr('tvg-country'),group:attr('group-title'),url});
+  }return out;
+ }
+ function save(){try{localStorage.setItem(STORE,JSON.stringify(results))}catch{}}
+ function stats(){
+  const vals=Object.values(results);$('tested').textContent=vals.length;$('working').textContent=vals.filter(x=>x.status==='ok').length;$('failed').textContent=vals.filter(x=>x.status==='bad').length;
+  $('export').disabled=!vals.some(x=>x.status==='ok');
+ }
+ function visible(){
+  const q=$('search').value.toLowerCase(),c=$('country').value,s=$('statusFilter').value;
+  return channels.map((x,i)=>({...x,i})).filter(x=>(!q||(x.name+' '+x.group+' '+x.country).toLowerCase().includes(q))&&(!c||x.country===c)&&(!s||(results[x.url]?.status||'pending')===s));
+ }
+ function render(){
+  const items=visible();$('list').innerHTML=items.length?items.map(x=>{const st=results[x.url]?.status||'pending';return '<div class="channel '+(x.i===current?'active':'')+'" data-i="'+x.i+'"><div class="meta"><strong>'+esc(x.name)+'</strong><small>'+esc(x.group||x.country||'País no indicado')+'</small></div><span class="pill '+(st==='ok'?'ok':st==='bad'?'bad':'')+'">'+(st==='ok'?'FUNCIONA':st==='bad'?'FALLÓ':'PENDIENTE')+'</span></div>'}).join(''):'<div class="channel">No hay canales con esos filtros.</div>';
+  $('list').querySelectorAll('[data-i]').forEach(el=>el.addEventListener('click',()=>select(Number(el.dataset.i))));
+  stats();$('total').textContent=channels.length.toLocaleString('es-UY');
+ }
+ function select(i){if(i<0||i>=channels.length)return;stopPlayback();current=i;const c=channels[i];$('channelName').textContent=c.name;$('channelInfo').textContent=[c.country,c.group].filter(Boolean).join(' · ')||'País no indicado';$('message').textContent='Listo para probar. Presioná «Probar este canal».';$('test').disabled=false;$('markOk').disabled=false;$('markBad').disabled=false;$('next').disabled=false;render()}
+ function stopPlayback(){if(hls){hls.destroy();hls=null}const v=$('video');v.pause();v.removeAttribute('src');v.load()}
+ function setResult(status,detail){if(current<0)return;results[channels[current].url]={status,detail,at:new Date().toISOString()};save();render()}
+ function testCurrent(timeoutMs=12000){
+  return new Promise(resolve=>{
+   if(current<0){resolve(false);return}stopPlayback();const c=channels[current],v=$('video');let settled=false,stableTimer=null;
+   const done=(ok,msg)=>{if(settled)return;settled=true;clearTimeout(timer);clearTimeout(stableTimer);v.onplaying=null;v.onerror=null;if(ok){setResult('ok','Reproducción estable');$('message').textContent='✓ Señal reproduciendo correctamente durante 5 segundos.'}else{setResult('bad',msg);$('message').textContent='✕ No se pudo confirmar la reproducción: '+msg}resolve(ok)};
+   const timer=setTimeout(()=>done(false,'Tiempo agotado o sin reproducción'),timeoutMs);
+   v.onerror=()=>done(false,'Error del reproductor');
+   v.onplaying=()=>{if(stableTimer)return;$('message').textContent='Reproduciendo… comprobando estabilidad';stableTimer=setTimeout(()=>done(true,'OK'),5000)};
+   try{
+    if(v.canPlayType('application/vnd.apple.mpegurl')){v.src=c.url;v.play().catch(e=>done(false,e.message||'Reproducción bloqueada'))}
+    else if(window.Hls&&Hls.isSupported()){hls=new Hls({enableWorker:true,lowLatencyMode:false,manifestLoadingTimeOut:10000});hls.on(Hls.Events.ERROR,(ev,data)=>{if(data.fatal)done(false,data.details||data.type||'Error HLS')});hls.loadSource(c.url);hls.attachMedia(v);hls.on(Hls.Events.MANIFEST_PARSED,()=>v.play().catch(e=>done(false,e.message||'Autoplay bloqueado')))}
+    else done(false,'Este navegador no admite HLS');
+   }catch(e){done(false,e.message||'Error inesperado')}
+  });
+ }
+ function nextPending(from=current){for(let i=from+1;i<channels.length;i++)if(!results[channels[i].url])return i;for(let i=0;i<=from&&i<channels.length;i++)if(!results[channels[i].url])return i;return -1}
+ async function runBatch(){
+  if(batchRunning)return;batchRunning=true;batchStop=false;$('batch').disabled=true;$('stop').disabled=false;let count=0;
+  try{while(!batchStop&&count<20){const i=nextPending(current);if(i<0){$('message').textContent='No quedan canales pendientes.';break}select(i);$('message').textContent='Probando '+(count+1)+' de 20: '+channels[i].name;await testCurrent();count++;$('bar').style.width=(count/20*100)+'%';}}
+  finally{batchRunning=false;$('batch').disabled=false;$('stop').disabled=true;$('message').textContent=batchStop?'Lote detenido. Los resultados parciales quedaron guardados.':'Lote finalizado. Revisá los resultados antes de exportar.'}
+ }
+ async function load(){
+  $('load').disabled=true;$('message').textContent='Descargando lista de origen…';
+  try{const r=await fetch(SOURCE,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const data=await r.text();channels=parseM3U(data);if(!channels.length)throw new Error('No se encontraron canales en el archivo');$('batch').disabled=false;$('message').textContent='Lista cargada. Elegí un canal o comenzá un lote de 20.';render();const uy=channels.findIndex(x=>x.country==='UY');if(uy>=0)select(uy)}
+  catch(e){$('message').textContent='No se pudo cargar la lista: '+e.message+'. Podés recargar la página e intentarlo otra vez.'}
+  finally{$('load').disabled=false}
+ }
+ function exportOk(){
+  const ok=channels.filter(c=>results[c.url]?.status==='ok');if(!ok.length)return;
+  const lines=['#EXTM3U'];for(const c of ok){lines.push('#EXTINF:-1 tvg-country="'+c.country+'" group-title="'+c.group.replace(/"/g,'')+'",'+c.name);lines.push(c.url)}
+  const blob=new Blob([lines.join('\n')+'\n'],{type:'audio/x-mpegurl'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tvuy-canales-verificados.m3u';a.click();URL.revokeObjectURL(a.href);
+ }
+ $('load').addEventListener('click',load);$('test').addEventListener('click',()=>testCurrent());$('markOk').addEventListener('click',()=>{setResult('ok','Marcado manualmente');$('message').textContent='Marcado como funciona (manual).'});$('markBad').addEventListener('click',()=>{setResult('bad','Marcado manualmente');$('message').textContent='Marcado como fallido (manual).'});$('next').addEventListener('click',()=>{const i=nextPending();if(i>=0)select(i);else $('message').textContent='No quedan canales pendientes.'});$('batch').addEventListener('click',runBatch);$('stop').addEventListener('click',()=>{batchStop=true;$('stop').disabled=true});$('export').addEventListener('click',exportOk);
+ ['search','country','statusFilter'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',render));
+ load();
+})();
+</script>
+</body></html>
