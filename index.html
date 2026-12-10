@@ -17,39 +17,29 @@
 <header class="top"><div class="brand"><div class="brand-icon">TV</div><div>TVUY<small>TELEVISIÓN EN VIVO</small></div></div><div class="top-right"><i class="live-dot"></i>Tu TV, en un solo lugar</div></header>
 <div class="layout">
 <aside class="sidebar">
-<div class="side-title">CANALES URUGUAYOS</div>
+<div class="side-title">CANALES DE TODO EL MUNDO</div>
 <input class="search" id="search" type="search" placeholder="Buscar canal..." aria-label="Buscar canal">
-<div class="category" id="categories"><button class="cat active" data-cat="Todos">Todos</button><button class="cat" data-cat="Abierta">TV abierta</button><button class="cat" data-cat="Pública">Públicos</button><button class="cat" data-cat="Noticias">Noticias</button></div>
-<div class="channel-list" id="channelList"></div>
+<div class="category" id="categories"><button class="cat active" data-cat="Todos">Todos los países</button><select class="cat" id="countryFilter" aria-label="Filtrar por país"><option value="Todos">Elegir país…</option></select></div>
+<div class="channel-list" id="channelList"></div><button class="cat" id="loadMore" style="width:100%;margin-top:10px">Cargar más canales</button>
 </aside>
 <main class="main">
-<div class="heading"><div><h1>Reproductor</h1><p>Seleccioná un canal para sintonizarlo.</p></div><span class="quality">TVUY PLAYER</span></div>
+<div class="heading"><div><h1>Reproductor</h1><p>Seleccioná un canal para sintonizarlo.</p></div><span class="quality">LISTA GLOBAL ACTUALIZADA</span></div>
 <section class="player-wrap">
-<div class="player" id="player"><div class="screen-content"><div class="big-logo" id="screenLogo">TV</div><h2 id="screenTitle">Bienvenido a TVUY</h2><p id="screenText">Elegí un canal de la lista para ver las opciones de reproducción disponibles.</p><a class="open-official" id="screenLink" href="https://www.anteltv.com.uy/" target="_blank" rel="noopener">Abrir señal oficial ↗</a></div></div>
+<div class="player" id="player"><div class="screen-content"><div class="big-logo" id="screenLogo">TV</div><h2 id="screenTitle">Bienvenido a TVUY</h2><p id="screenText">Elegí un canal de la lista para ver las opciones de reproducción disponibles.</p><a class="open-official" id="screenLink" href="https://www.anteltv.com.uy/" target="_blank" rel="noopener">Abrir fuente ↗</a></div></div>
 <div class="source-picker" id="sourcePicker" hidden><button class="source-btn active" data-source="0">Opción 1 · YouTube privado</button><button class="source-btn" data-source="1">Opción 2 · YouTube</button><button class="source-btn" data-source="2">Opción 3 · Web oficial</button><span class="source-help">Si una no carga, probá la siguiente.</span></div>
 </section>
-<div class="player-meta"><div class="now"><div class="now-logo" id="nowLogo">TV</div><div><h2 id="nowName">Ningún canal seleccionado</h2><p id="nowDesc">Seleccioná un canal en la lista</p></div></div><div class="now-actions"><a class="action" id="officialLink" href="https://www.anteltv.com.uy/" target="_blank" rel="noopener">Sitio oficial ↗</a></div></div>
-<div class="section-head"><h3>Nuestra lista TVUY</h3><span id="count"></span></div>
+<div class="player-meta"><div class="now"><div class="now-logo" id="nowLogo">TV</div><div><h2 id="nowName">Ningún canal seleccionado</h2><p id="nowDesc">Seleccioná un canal en la lista</p></div></div><div class="now-actions"><a class="action" id="officialLink" href="https://www.anteltv.com.uy/" target="_blank" rel="noopener">Abrir fuente ↗</a></div></div>
+<div class="section-head"><h3>Canales disponibles en todo el mundo</h3><span id="count"></span></div>
 <div class="quick-list" id="quickList"></div>
-<p class="footnote">Los canales de “Funcionan” fueron probados en reproducción por el usuario. “A prueba” reúne señales nuevas pendientes de verificación. Que una señal esté disponible públicamente no implica por sí solo autorización para retransmitirla; TVUY prioriza fuentes oficiales y autorizadas.</p>
+<p class="footnote">Lista global externa de Nexonic IPTV, actualizada y comprobada automáticamente. Algunas señales pueden tener restricciones geográficas, cambiar o dejar de funcionar. TVUY no aloja las transmisiones; cada señal se reproduce desde su fuente. La disponibilidad pública no sustituye la autorización del titular para retransmitirla.</p>
 </main>
 </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
 <script>
-const channels=[
-{name:"TV Universal Uruguay",mark:"TVU",desc:"Señal uruguaya · confirmada por prueba del usuario",category:"Pública",url:"https://stream.universal.org.uy/",color:"#6a628e",stream:"https://stream.universal.org.uy/hls/0/stream.m3u8",status:"Funciona"},
-{name:"La Elegida TV",mark:"LET",desc:"Señal uruguaya · confirmada por prueba del usuario",category:"Pública",url:"https://www.google.com/search?q=La+Elegida+Television+Uruguay",color:"#87554b",stream:"https://stmv.gmpro.top/laelegidatv/laelegidatv/playlist.m3u8",status:"Funciona"},
-{name:"Desde El Sur TV",mark:"SUR",desc:"Señal uruguaya · confirmada por prueba del usuario",category:"Pública",url:"https://www.google.com/search?q=Desde+El+Sur+TV+Uruguay",color:"#28736a",stream:"https://stmv.gmpro.top/surtv/surtv/playlist.m3u8",status:"Funciona"},
-{name:"Canal Más",mark:"MÁS",desc:"Señal uruguaya · confirmada por prueba del usuario",category:"Abierta",url:"https://canalmasuruguay.com/",color:"#9a6238",stream:"https://canalmasuruguay.com/hls/720p/index.m3u8",status:"Funciona"},
-{name:"Canal ALMA",mark:"ALMA",desc:"Señal uruguaya · confirmada por prueba del usuario",category:"Pública",url:"https://canalalma.tv/",color:"#7b4c8c",stream:"https://stmv1.voxtvhd.com.br/canalalmatv/canalalmatv/playlist.m3u8",status:"Funciona"},
-{name:"Vivo TV",mark:"VIVO",desc:"Nuevo candidato · pendiente de prueba",category:"Abierta",url:"https://vivotv.uy/",color:"#2d7d9a",stream:"https://stream.vivotv.uy/hls/0/stream.m3u8",status:"A prueba"},
-{name:"Canal 9 Telerocha",mark:"C9",desc:"Fuente comunitaria · pendiente de prueba",category:"Abierta",url:"https://www.google.com/search?q=Canal+9+Telerocha+Uruguay",color:"#86523e",stream:"https://stm1.rootuy.xyz:19360/canal9/canal9.m3u8?PlaylistM3UCL",status:"A prueba"},
-{name:"La Red",mark:"RED",desc:"Fuente comunitaria · pendiente de prueba",category:"Noticias",url:"https://www.google.com/search?q=La+Red+Uruguay+television",color:"#a04444",stream:"https://stm1.rootuy.xyz:19360/sdredtv/sdredtv.m3u8?PlaylistM3UCL",status:"A prueba"},
-{name:"TVFlorida",mark:"TVF",desc:"Fuente comunitaria · pendiente de prueba",category:"Pública",url:"https://floridanoticias.com.uy/",color:"#3c7192",stream:"http://s5.mexside.net:1935/tvflorida/tvflorida/playlist.m3u8?PlaylistM3UCL",status:"A prueba"},
-{name:"Charrúa TV",mark:"CH",desc:"Fuente comunitaria · pendiente de prueba",category:"Pública",url:"https://www.google.com/search?q=Charrua+TV+Uruguay",color:"#43806b",stream:"https://stmv.video.gmpro.top/tvcharrua/tvcharrua/playlist.m3u8",status:"A prueba"}
-];
-let selected=0,activeCat="Todos";
+let channels=[];
+const PLAYLIST_URL="https://nexonic-technologies.github.io/nexonic-iptv/playlists/verified.m3u";
+let selected=0,activeCat="Todos",visibleLimit=120;
 const $=s=>document.querySelector(s);
 const tvCiudadSources=[
 {label:"YouTube privado",url:"https://www.youtube-nocookie.com/embed/live_stream?channel=UCcEFFCUo9fD5DK1FcclyKUA"},
@@ -61,16 +51,52 @@ const player=$("#player");player.querySelector("iframe,video")?.remove();if(wind
 if(c.stream)playStream(c);
 render()}
 function playStream(c){const player=$("#player");player.querySelector("iframe,video")?.remove();if(window.tvuyHls){window.tvuyHls.destroy();window.tvuyHls=null;}const video=document.createElement("video");video.controls=true;video.autoplay=true;video.playsInline=true;video.poster="";video.style.position="absolute";video.style.inset="0";video.style.width="100%";video.style.height="100%";player.appendChild(video);if(video.canPlayType("application/vnd.apple.mpegurl")){video.src=c.stream;video.play().catch(()=>{});}else if(window.Hls&&Hls.isSupported()){const hls=new Hls({enableWorker:true});window.tvuyHls=hls;hls.loadSource(c.stream);hls.attachMedia(video);hls.on(Hls.Events.MANIFEST_PARSED,()=>video.play().catch(()=>{}));hls.on(Hls.Events.ERROR,(event,data)=>{if(data.fatal)$("#screenText").textContent="No se pudo reproducir esta fuente. Puede estar caída o no permitir reproducción desde TVUY."});}else{$("#screenText").textContent="Este navegador no admite reproducción HLS.";}}
-function render(){
-const q=$("#search").value.toLocaleLowerCase("es");
-const filtered=channels.map((c,i)=>({...c,index:i})).filter(c=>(activeCat==="Todos"||c.category===activeCat)&&(!q||(c.name+" "+c.desc).toLocaleLowerCase("es").includes(q)));
-const groups=[{name:"FUNCIONAN",status:"Funciona",items:filtered.filter(c=>c.status==="Funciona")},{name:"A PRUEBA",status:"A prueba",items:filtered.filter(c=>c.status==="A prueba")}];
-$("#channelList").innerHTML=groups.map(g=>'<div class="group-label">'+g.name+' <span>'+g.items.length+'</span></div>'+g.items.map(c=>'<button class="channel '+(c.index===selected?'active':'')+'" data-index="'+c.index+'"><span class="channel-logo" style="--logo:'+c.color+'">'+c.mark+'</span><span class="channel-info"><span class="channel-name">'+c.name+'</span><span class="channel-country">🇺🇾 Uruguay · '+c.status+'</span></span><span class="channel-state">›</span></button>').join("")).join("");
-$("#quickList").innerHTML=groups.map(g=>'<div class="group-label">'+g.name+' <span>'+g.items.length+'</span></div>'+g.items.map(c=>'<button class="quick '+(c.index===selected?'active':'')+'" data-index="'+c.index+'"><span class="channel-logo" style="--logo:'+c.color+'">'+c.mark+'</span><span>'+c.name+'</span></button>').join("")).join("");
-$("#count").textContent=channels.length+" canales · "+channels.filter(c=>c.status==="Funciona").length+" funcionan · "+channels.filter(c=>c.status==="A prueba").length+" a prueba";
-document.querySelectorAll("[data-index]").forEach(b=>b.addEventListener("click",()=>selectChannel(Number(b.dataset.index))));
+function parseM3U(raw){
+ const lines=raw.split(/\r?\n/);const out=[];let meta=null;
+ for(const line0 of lines){const line=line0.trim();if(!line)continue;
+  if(line.startsWith("#EXTINF:")){
+   const comma=line.indexOf(",");const head=comma>=0?line.slice(0,comma):line;const title=comma>=0?line.slice(comma+1).trim():"Canal";
+   const attrs={};for(const m of head.matchAll(/([\w-]+)="([^"]*)"/g))attrs[m[1]]=m[2];
+   meta={title:attrs["tvg-name"]||title,country:attrs["tvg-country"]||"",countryName:attrs["group-title"]||"Otros",logo:attrs["tvg-logo"]||"",attrs};
+  }else if(!line.startsWith("#")&&meta){
+   const country=meta.country||meta.countryName;const name=meta.title||"Canal";
+   let hash=0;for(let i=0;i<name.length;i++)hash=(hash*31+name.charCodeAt(i))|0;
+   out.push({name,mark:name.split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase().slice(0,4),desc:meta.countryName+" · "+(meta.attrs["tvg-language"]||"señal internacional"),category:country,country,countryName:meta.countryName,url:line,stream:line,color:"hsl("+Math.abs(hash)%360+" 35% 38%)",logo:meta.logo,status:"Verificado"});
+   meta=null;
+  }
+ }
+ return out;
 }
-$("#search").addEventListener("input",render);document.querySelectorAll(".cat").forEach(b=>b.addEventListener("click",()=>{activeCat=b.dataset.cat;document.querySelectorAll(".cat").forEach(x=>x.classList.toggle("active",x===b));render()}));document.querySelectorAll(".source-btn").forEach(b=>b.addEventListener("click",()=>playSource(Number(b.dataset.source))));render();selectChannel(0);
+function fillCountries(){
+ const select=$("#countryFilter");const countries=[...new Map(channels.map(c=>[c.country,c.countryName])).entries()].sort((a,b)=>a[1].localeCompare(b[1]));
+ select.innerHTML='<option value="Todos">Elegir país… ('+countries.length+')</option>'+countries.map(([code,name])=>'<option value="'+code+'">'+name+'</option>').join("");
+}
+function render(){
+ const q=$("#search").value.toLocaleLowerCase("es");
+ const filtered=channels.map((c,i)=>({...c,index:i})).filter(c=>(activeCat==="Todos"||c.country===activeCat)&&(!q||(c.name+" "+c.desc+" "+c.countryName).toLocaleLowerCase("es").includes(q)));
+ const shown=filtered.slice(0,visibleLimit);
+ $("#channelList").innerHTML='<div class="group-label">CANALES VERIFICADOS <span>'+filtered.length+'</span></div>'+shown.map(c=>'<button class="channel '+(c.index===selected?'active':'')+'" data-index="'+c.index+'"><span class="channel-logo" style="--logo:'+c.color+'">'+c.mark+'</span><span class="channel-info"><span class="channel-name">'+c.name+'</span><span class="channel-country">🌐 '+c.countryName+'</span></span><span class="channel-state">›</span></button>').join("")+(shown.length?"":'<div class="empty">No se encontraron canales.</div>');
+ $("#quickList").innerHTML=shown.slice(0,60).map(c=>'<button class="quick '+(c.index===selected?'active':'')+'" data-index="'+c.index+'"><span class="channel-logo" style="--logo:'+c.color+'">'+c.mark+'</span><span>'+c.name+'</span></button>').join("");
+ $("#count").textContent=filtered.length.toLocaleString("es")+" canales · "+channels.length.toLocaleString("es")+" en total";
+ $("#loadMore").hidden=shown.length>=filtered.length;
+ document.querySelectorAll("[data-index]").forEach(b=>b.addEventListener("click",()=>selectChannel(Number(b.dataset.index))));
+}
+async function loadGlobalPlaylist(){
+ $("#screenTitle").textContent="Cargando lista global…";$("#screenText").textContent="Conectando con la lista internacional verificada.";
+ try{
+  const response=await fetch(PLAYLIST_URL,{cache:"no-store"});if(!response.ok)throw new Error("HTTP "+response.status);
+  const raw=await response.text();channels=parseM3U(raw);
+  if(!channels.length)throw new Error("La lista no contiene canales legibles");
+  channels.sort((a,b)=>a.countryName.localeCompare(b.countryName)||a.name.localeCompare(b.name));
+  fillCountries();render();selectChannel(0);
+ }catch(error){
+  $("#screenTitle").textContent="No se pudo cargar la lista global";
+  $("#screenText").textContent="La fuente externa no respondió o bloqueó la conexión. Podés abrir la lista directamente desde el enlace de la fuente.";
+  $("#screenLink").href=PLAYLIST_URL;$("#officialLink").href=PLAYLIST_URL;
+  $("#count").textContent="No disponible";
+ }
+}
+$("#search").addEventListener("input",()=>{visibleLimit=120;render()});$("#categories button").forEach(b=>b.addEventListener("click",()=>{activeCat="Todos";$("#countryFilter").value="Todos";visibleLimit=120;$("#categories button").forEach(x=>x.classList.toggle("active",x===b));render()}));$("#countryFilter").addEventListener("change",e=>{activeCat=e.target.value;$("#categories button").forEach(x=>x.classList.toggle("active",false));visibleLimit=120;render()});$("#loadMore").addEventListener("click",()=>{visibleLimit+=120;render()});loadGlobalPlaylist();
 </script>
 </body>
 </html>
