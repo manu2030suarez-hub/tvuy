@@ -16,17 +16,32 @@ function json(data, status) {
     headers: { ...cors(), "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
   });
 }
-function allowedTarget(u) {
-  const query = [...u.searchParams.entries()];
-  const queryAllowed = query.length === 0 || (query.length === 1 && query[0][0] === "token" && query[0][1].length > 0);
-  if (u.protocol !== "http:" || u.username || u.password || !queryAllowed || u.hash) return false;
+function inspectTarget(u) {
   const p = u.pathname.split("/").filter(Boolean);
-  if (p.length !== 4 || p[0] !== "movie" || p[3] !== ALLOWED_MOVIE_ID) return false;
-  if (!p[1] || !p[2]) return false;
+  const queryKeys = [...new Set([...u.searchParams.keys()])];
+  const queryAllowed = queryKeys.length === 0 ||
+    (queryKeys.length === 1 && queryKeys[0] === "token" && (u.searchParams.get("token") || "").length > 0);
   const host = u.hostname.toLowerCase();
-  return (host === "xplaychile.com" && u.port === "8080") ||
-         (host === "169.197.85.114" && u.port === "25461");
+  const hostAllowed = (host === "xplaychile.com" && u.port === "8080") ||
+    (host === "169.197.85.114" && u.port === "25461");
+  let reason = "allowed";
+  if (u.protocol !== "http:") reason = "protocol_not_allowed";
+  else if (u.username || u.password) reason = "userinfo_not_allowed";
+  else if (u.hash) reason = "fragment_not_allowed";
+  else if (!hostAllowed) reason = "host_or_port_not_allowed";
+  else if (!queryAllowed) reason = "query_parameters_not_allowed";
+  else if (p.length !== 4 || p[0] !== "movie" || p[3] !== ALLOWED_MOVIE_ID || !p[1] || !p[2]) reason = "path_not_allowed";
+  return {
+    allowed: reason === "allowed",
+    reason,
+    protocol: u.protocol,
+    hostname: host,
+    port: u.port || "(predeterminado)",
+    pathPatternMatches: p.length === 4 && p[0] === "movie" && p[3] === ALLOWED_MOVIE_ID && !!p[1] && !!p[2],
+    queryParameterNames: queryKeys
+  };
 }
+function allowedTarget(u) { return inspectTarget(u).allowed; }
 function safeUrl(value) {
   try {
     const u = new URL(value);
@@ -76,7 +91,8 @@ export default {
           return json({
             requested, status: response.status, redirectChain: chain,
             stoppedAtExternalDestination: true,
-            note: "La redirección sale de los dos destinos expresamente permitidos; no se consultó el destino externo."
+            destinationCheck: inspectTarget(next),
+            note: "Se muestran únicamente host, puerto, patrón de ruta y nombres de parámetros; no se consultó el destino rechazado ni se revelaron credenciales o valores de token."
           }, 200);
         }
         if (hop === MAX_REDIRECTS) return json({ requested, status: response.status, redirectChain: chain, error: "Se alcanzó el límite de redirecciones." }, 200);
