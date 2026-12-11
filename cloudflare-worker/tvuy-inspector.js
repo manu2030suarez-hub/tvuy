@@ -57,9 +57,114 @@ function safeUrl(value) {
   } catch { return "[URL ocultada]"; }
 }
 
+
+const STREAM_HOSTS = new Map([
+  ["xplaychile.com", "8080"],
+  ["169.197.85.114", "25461"]
+]);
+function allowedStreamTarget(u) {
+  if (u.protocol !== "http:" || u.username || u.password || u.hash) return false;
+  if (STREAM_HOSTS.get(u.hostname.toLowerCase()) !== u.port) return false;
+  const parts = u.pathname.split("/").filter(Boolean);
+  if (parts.length < 3 || parts.length > 4) return false;
+  if (parts.some(part => !/^[-A-Za-z0-9._~%]+$/.test(part) || part === "." || part === "..")) return false;
+  if (parts.length === 4 && !["movie", "series"].includes(parts[0].toLowerCase())) return false;
+  if (parts.length === 3 && ["movie", "series"].includes(parts[0].toLowerCase())) return false;
+  if ([...u.searchParams.keys()].length > 12) return false;
+  return true;
+}
+function proxyUrl(base, target) {
+  const out = new URL("/stream", base);
+  out.searchParams.set("url", target);
+  return out.toString();
+}
+async function streamProxy(request) {
+  const corsHeaders = {
+    ...cors(),
+    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Headers": "Range, If-Range, Content-Type",
+    "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges, Content-Type",
+    "Cross-Origin-Resource-Policy": "cross-origin"
+  };
+  const incoming = new URL(request.url);
+  let target;
+  try { target = new URL(incoming.searchParams.get("url") || ""); }
+  catch { return new Response("URL inválida", { status: 400, headers: corsHeaders }); }
+  if (!allowedStreamTarget(target)) {
+    return new Response("Destino no autorizado para TVUY", { status: 403, headers: corsHeaders });
+  }
+  const originalTarget = target.toString();
+  let upstream;
+  try {
+    for (let hop = 0; hop <= 5; hop++) {
+      const headers = new Headers();
+      for (const name of ["Range", "If-Range"]) {
+        const value = request.headers.get(name);
+        if (value) headers.set(name, value);
+      }
+      headers.set("Accept", request.headers.get("Accept") || "*/*");
+      upstream = await fetch(target.toString(), {
+        method: "GET",
+        headers,
+        redirect: "manual",
+        signal: AbortSignal.timeout(25000)
+      });
+      if (![301, 302, 303, 307, 308].includes(upstream.status)) break;
+      const location = upstream.headers.get("Location");
+      if (!location) break;
+      const next = new URL(location, target);
+      try { await upstream.body?.cancel(); } catch {}
+      if (!allowedStreamTarget(next)) {
+        return new Response("El servidor redirigió a un destino fuera de la lista autorizada de TVUY.", {
+          status: 502, headers: corsHeaders
+        });
+      }
+      if (hop === 5) return new Response("Demasiadas redirecciones", { status: 502, headers: corsHeaders });
+      target = next;
+    }
+    const contentType = upstream.headers.get("Content-Type") || "";
+    const isPlaylist = /mpegurl|m3u8/i.test(contentType) || /\.m3u8(?:$|\?)/i.test(target.pathname);
+    if (upstream.ok && isPlaylist) {
+      const body = await upstream.text();
+      const rewritten = body.split(/\r?\n/).map(line => {
+        const trimmed = line.trim();
+        if (!trimmed) return line;
+        if (trimmed.startsWith("#")) {
+          return line.replace(/URI="([^"]+)"/g, (whole, uri) => {
+            try { return 'URI="' + proxyUrl(incoming.origin, new URL(uri, target).toString()) + '"'; }
+            catch { return whole; }
+          });
+        }
+        try { return proxyUrl(incoming.origin, new URL(trimmed, target).toString()); }
+        catch { return line; }
+      }).join("\n");
+      const h = new Headers(corsHeaders);
+      h.set("Content-Type", contentType || "application/vnd.apple.mpegurl");
+      h.set("Cache-Control", "no-store");
+      return new Response(rewritten, { status: upstream.status, headers: h });
+    }
+    const h = new Headers(corsHeaders);
+    for (const name of ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified"]) {
+      const value = upstream.headers.get(name);
+      if (value) h.set(name, value);
+    }
+    h.set("Cache-Control", "no-store");
+    h.set("X-TVUY-Upstream-Status", String(upstream.status));
+    return new Response(upstream.body, { status: upstream.status, headers: h });
+  } catch (error) {
+    return new Response("No se pudo conectar con la señal: " + String(error && error.message || error), {
+      status: 502, headers: corsHeaders
+    });
+  }
+}
+
 export default {
   async fetch(request) {
+    const requestUrl = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors() });
+    const origin = request.headers.get("Origin") || "";
+    if (origin && origin !== ALLOWED_ORIGIN) return new Response("Origen no autorizado", { status: 403, headers: cors() });
+    if (requestUrl.pathname === "/stream" && request.method === "GET") return streamProxy(request);
     if (request.method !== "POST") return json({ error: "Usá POST con JSON { url }." }, 405);
     const origin = request.headers.get("Origin") || "";
     if (origin && origin !== ALLOWED_ORIGIN) return json({ error: "Origen no autorizado." }, 403);
