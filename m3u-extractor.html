@@ -71,12 +71,12 @@ $('movieProbe').onclick=async()=>{
   const r=await fetch(INSPECTOR_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:raw})});
   const d=await r.json();
   if(!r.ok||d.error)throw new Error(d.error||('HTTP '+r.status));
-  const lines=['Estado HTTP: '+d.status,'Tipo de contenido: '+(d.contentType||'no informado')];
+  const lines=['Estado HTTP: '+d.status,'Tipo de contenido: '+(d.contentType||d.headers?.['content-type']||'no informado')];
   if(d.redirectChain?.length)for(const [n,h] of d.redirectChain.entries())lines.push('Redirección '+(n+1)+': HTTP '+h.status+' → '+h.to);
   if(d.finalUrl)lines.push('Destino final: '+d.finalUrl);
   if(d.externalUrlsInBody?.length)lines.push('Fuentes explícitamente publicadas en la respuesta: '+d.externalUrlsInBody.slice(0,5).join('\n'));
   if(!d.redirectChain?.length&&!d.externalUrlsInBody?.length)lines.push('El servidor no publicó una URL de origen alternativa.');
-  if(d.stoppedAtExternalDestination)lines.push('La consulta se detuvo al salir de los destinos permitidos.');
+  if(d.stoppedAtExternalDestination){lines.push('La consulta se detuvo al salir de los destinos permitidos.');if(d.destinationCheck){const c=d.destinationCheck;lines.push('Diagnóstico del destino: '+c.reason,'Dominio: '+c.hostname,'Puerto: '+c.port,'Ruta de película reconocida: '+(c.pathPatternMatches?'sí':'no'),'Nombres de parámetros: '+(c.queryParameterNames?.join(', ')||'ninguno'));}}
   out.textContent=lines.join('\n');
  }catch(e){out.textContent='No se pudo completar la consulta: '+(e.message||String(e))}
 };
