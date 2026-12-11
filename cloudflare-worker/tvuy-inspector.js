@@ -166,8 +166,6 @@ export default {
     if (origin && origin !== ALLOWED_ORIGIN) return new Response("Origen no autorizado", { status: 403, headers: cors() });
     if (requestUrl.pathname === "/stream" && request.method === "GET") return streamProxy(request);
     if (request.method !== "POST") return json({ error: "Usá POST con JSON { url }." }, 405);
-    const origin = request.headers.get("Origin") || "";
-    if (origin && origin !== ALLOWED_ORIGIN) return json({ error: "Origen no autorizado." }, 403);
 
     let input;
     try { input = await request.json(); } catch { return json({ error: "JSON inválido." }, 400); }
