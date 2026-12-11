@@ -46,10 +46,12 @@ async function probeEntry(i,outputId){
   let data;try{data=await r.json()}catch{throw new Error('Respuesta inválida del comprobador ('+r.status+')')}
   if(!r.ok||data.error)throw new Error(data.error||('HTTP '+r.status));
   const bits=['HTTP '+data.status,data.contentType||'(sin Content-Type)'];
-  if(data.location){bits.push('Redirección: '+data.location);e.discovered=[data.location]}
-  if(data.externalUrlsInBody&&data.externalUrlsInBody.length){bits.push('URLs publicadas: '+data.externalUrlsInBody.slice(0,5).join(' · '));e.discovered=data.externalUrlsInBody}
+  if(data.redirectChain&&data.redirectChain.length){bits.push('Cadena de redirecciones: '+data.redirectChain.map((h,n)=>'#'+(n+1)+' '+h.status+' '+h.from+' → '+h.to).join(' | '));}
+  if(data.finalUrl)bits.push('Destino final consultado: '+data.finalUrl);
+  if(data.stoppedAtExternalDestination)bits.push('La cadena sale de los servidores permitidos; se detuvo sin consultar el destino externo.');
+  if(data.externalUrlsInBody&&data.externalUrlsInBody.length){bits.push('URLs publicadas por la respuesta: '+data.externalUrlsInBody.slice(0,5).join(' · '));e.discovered=data.externalUrlsInBody}
   if(data.bodyLooksLikeM3U)bits.push('Manifiesto M3U detectado');
-  if(!data.location&&!(data.externalUrlsInBody||[]).length)bits.push('No publicó una URL de origen explícita');
+  if(!data.redirectChain?.length&&!(data.externalUrlsInBody||[]).length)bits.push('No publicó una URL de origen explícita');
   out.textContent=bits.join(' | ');
  }catch(err){out.textContent='Error del comprobador: '+(err&&err.message?err.message:String(err))}
 }
