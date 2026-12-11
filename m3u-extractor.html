@@ -18,6 +18,12 @@
 <div class="actions"><button id="exportIndependent">Exportar fuentes independientes</button><button class="secondary" id="exportUnknown">Exportar fuentes no verificadas</button><button class="secondary" id="exportReport">Descargar informe CSV</button></div>
 <div class="actions"><button class="secondary" id="probeBatch">Investigar primeros 20</button></div><p class="muted small">La prueba revisa redirecciones visibles y busca URLs de reproducción dentro de respuestas tipo M3U/M3U8. No intenta saltar autenticación ni acceder a paneles privados.</p><h2 style="margin-top:22px">Buscar un canal directamente</h2><p class="muted small">Buscá por el número que aparece al final de la URL. La búsqueda recorre la lista completa, aunque el canal no esté entre las primeras filas visibles.</p><div class="actions"><input id="channelId" value="103935" inputmode="numeric" placeholder="Número de canal" style="flex:1;min-width:180px;padding:12px;border-radius:10px;border:1px solid #354665;background:#091224;color:white"><button id="findChannel">Buscar canal</button><button id="investigateChannel" class="secondary">Investigar 103935</button></div><div id="directResult" class="small muted" style="margin-top:12px"></div><h2 style="margin-top:22px">Canales detectados</h2><div class="tablewrap"><table><thead><tr><th>Canal</th><th>Estado</th><th>Servidor</th><th>URL</th><th>Investigación</th></tr></thead><tbody id="rows"></tbody></table></div></section>
 <section class="panel"><h2>3. Reglas de detección</h2><p class="muted small">El extractor marca como dependientes las direcciones que contienen xplaychile.com o el identificador lunoxtvcarlos. Podés agregar otros dominios o identificadores separados por coma.</p><input id="patterns" value="xplaychile.com,lunoxtvcarlos" style="width:100%;padding:12px;border-radius:10px;border:1px solid #354665;background:#091224;color:white"><p class="muted small">No elimina credenciales ni inventa rutas alternativas. Si una URL actúa como proxy y oculta el origen, hace falta información del proveedor o una fuente alternativa legítima para sustituirla.</p></section>
+<section class="panel"><h2>4. Investigar una película puntual</h2>
+<p class="muted small">Pegá la URL autorizada de una sola película. La herramienta comprobará únicamente la respuesta HTTP y las redirecciones públicas; no quitará credenciales ni intentará acceder a fuentes privadas.</p>
+<input id="movieUrl" placeholder="URL de la película (250847.mkv)" style="width:100%;padding:12px;border-radius:10px;border:1px solid #354665;background:#091224;color:white">
+<div class="actions"><button id="movieProbe">Analizar esta película</button></div>
+<div id="movieOutput" class="small muted" style="margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere"></div>
+</section>
 </main>
 <script>
 const $=id=>document.getElementById(id);let entries=[];
@@ -55,6 +61,25 @@ async function probeEntry(i,outputId){
   out.textContent=bits.join(' | ');
  }catch(err){out.textContent='Error del comprobador: '+(err&&err.message?err.message:String(err))}
 }
+$('movieProbe').onclick=async()=>{
+ const raw=$('movieUrl').value.trim(),out=$('movieOutput');
+ if(!raw){out.textContent='Pegá la URL de la película.';return}
+ let u;try{u=new URL(raw)}catch{out.textContent='La URL no es válida.';return}
+ if(!/^https?:$/.test(u.protocol)){out.textContent='Solo se admiten direcciones HTTP o HTTPS.';return}
+ out.textContent='Consultando la URL y sus redirecciones públicas…';
+ try{
+  const r=await fetch(INSPECTOR_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:raw})});
+  const d=await r.json();
+  if(!r.ok||d.error)throw new Error(d.error||('HTTP '+r.status));
+  const lines=['Estado HTTP: '+d.status,'Tipo de contenido: '+(d.contentType||'no informado')];
+  if(d.redirectChain?.length)for(const [n,h] of d.redirectChain.entries())lines.push('Redirección '+(n+1)+': HTTP '+h.status+' → '+h.to);
+  if(d.finalUrl)lines.push('Destino final: '+d.finalUrl);
+  if(d.externalUrlsInBody?.length)lines.push('Fuentes explícitamente publicadas en la respuesta: '+d.externalUrlsInBody.slice(0,5).join('\n'));
+  if(!d.redirectChain?.length&&!d.externalUrlsInBody?.length)lines.push('El servidor no publicó una URL de origen alternativa.');
+  if(d.stoppedAtExternalDestination)lines.push('La consulta se detuvo al salir de los destinos permitidos.');
+  out.textContent=lines.join('\n');
+ }catch(e){out.textContent='No se pudo completar la consulta: '+(e.message||String(e))}
+};
 $('probeBatch').onclick=async()=>{const ids=entries.map((e,i)=>e.status==='dependent'?i:-1).filter(i=>i>=0).slice(0,20);for(const i of ids)await probeEntry(i)};
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function makeM3U(list){return '#EXTM3U\n'+list.map(e=>(e.meta||'#EXTINF:-1,'+e.name)+'\n'+e.url).join('\n')+'\n'}
