@@ -115,8 +115,23 @@ async function streamProxy(request) {
       const next = new URL(location, target);
       try { await upstream.body?.cancel(); } catch {}
       if (!allowedStreamTarget(next)) {
-        return new Response("El servidor redirigió a un destino fuera de la lista autorizada de TVUY.", {
-          status: 502, headers: corsHeaders
+        const parts = next.pathname.split("/").filter(Boolean);
+        return new Response(JSON.stringify({
+          error: "redirect_destination_not_authorized",
+          message: "El servidor redirigió a un destino que TVUY todavía no tiene autorizado.",
+          destination: {
+            protocol: next.protocol,
+            hostname: next.hostname.toLowerCase(),
+            port: next.port || "(predeterminado)",
+            pathSegments: parts.length,
+            firstPathSegment: parts[0] || "",
+            lastPathSegmentLooksLikeMedia: /\\.(m3u8|mp4|mkv|ts|m4s|aac)$/i.test(parts[parts.length - 1] || ""),
+            queryParameterNames: [...new Set([...next.searchParams.keys()])]
+          },
+          action: "No se siguió la redirección ni se consultó el destino."
+        }), {
+          status: 502,
+          headers: { ...corsHeaders, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
         });
       }
       if (hop === 5) return new Response("Demasiadas redirecciones", { status: 502, headers: corsHeaders });
