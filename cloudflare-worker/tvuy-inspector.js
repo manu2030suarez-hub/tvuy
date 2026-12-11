@@ -17,7 +17,9 @@ function json(data, status) {
   });
 }
 function allowedTarget(u) {
-  if (u.protocol !== "http:" || u.username || u.password || u.search || u.hash) return false;
+  const query = [...u.searchParams.entries()];
+  const queryAllowed = query.length === 0 || (query.length === 1 && query[0][0] === "token" && query[0][1].length > 0);
+  if (u.protocol !== "http:" || u.username || u.password || !queryAllowed || u.hash) return false;
   const p = u.pathname.split("/").filter(Boolean);
   if (p.length !== 4 || p[0] !== "movie" || p[3] !== ALLOWED_MOVIE_ID) return false;
   if (!p[1] || !p[2]) return false;
